@@ -283,7 +283,7 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
-        "learnhub": {
+        "taskManager": {
             "handlers": ["console"],
             "level": "INFO",
             "propagate": False,
@@ -307,9 +307,9 @@ CORS_ALLOWED_ORIGINS = config(
 )
 
 
-# Production security settings
 
-SECURE_SSL_REDIRECT = not DEBUG and not CI
+# Production security settings
+SECURE_SSL_REDIRECT = not DEBUG and not CI and "test" not in sys.argv
 
 SESSION_COOKIE_SECURE = not DEBUG and not CI
 CSRF_COOKIE_SECURE = not DEBUG and not CI
