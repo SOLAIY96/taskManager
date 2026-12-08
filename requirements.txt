@@ -6,7 +6,6 @@ autobahn==26.7.1
 Automat==25.4.16
 beautifulsoup4==4.15.0
 billiard==4.2.4
-black==26.10.1
 brotli==1.2.0
 bs4==0.0.2
 cbor2==6.1.4
@@ -33,7 +32,6 @@ djangorestframework==3.18.0
 djangorestframework_simplejwt==5.5.1
 dotenv==0.9.9
 filelock==3.32.6
-flake8==7.3.0
 graphene==3.4.3
 graphene-django==3.2.3
 graphql-core==3.2.11
@@ -56,10 +54,8 @@ mccabe==0.7.0
 msgpack==1.2.1
 mypy_extensions==1.2.0
 node==2.0.0
-numpy==2.5.3
 odict==2.0.0
 packaging==26.3
-pandas==3.0.6
 parsel==1.11.0
 pathspec==1.1.1
 platformdirs==4.14.5
@@ -87,13 +83,11 @@ redis==8.1.0
 requests==2.34.2
 requests-file==3.0.1
 rest-framework-simplejwt==0.0.2
-Scrapy==2.18.0
 sentry-sdk==2.69.2
 service-identity==26.1.0
 setuptools==84.0.0
 six==1.17.0
 soupsieve==2.10
-SQLAlchemy==2.1.1
 sqlparse==0.6.0
 stripe==16.0.0
 text-unidecode==1.3
