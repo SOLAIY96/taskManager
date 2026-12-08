@@ -1,5 +1,5 @@
 """
-ASGI config for learnhub project.
+ASGI config for taskManager project.
 """
 
 import os
@@ -11,7 +11,7 @@ from django.core.asgi import get_asgi_application
 from library.routing import websocket_urlpatterns
 from library.websocket_middleware import JWTAuthMiddleware
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "learnhub.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "taskManager.settings")
 
 django_asgi_app = get_asgi_application()
 

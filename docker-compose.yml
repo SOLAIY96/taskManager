@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: learnhub_web
+    container_name: taskManager_web
     ports:
       - "127.0.0.1:8000:8000"
     env_file:
@@ -22,8 +22,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: learnhub_celery
-    command: celery -A learnhub worker -l info
+    container_name: taskManager_celery
+    command: celery -A taskManager worker -l info
     env_file:
       - .env.prod
     depends_on:
@@ -37,7 +37,7 @@ services:
 
   db:
     image: postgres:17
-    container_name: learnhub_db
+    container_name: taskManager_db
     env_file:
       - .env.prod
     volumes:
@@ -51,7 +51,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.13-management
-    container_name: learnhub_rabbitmq
+    container_name: taskManager_rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -61,7 +61,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: learnhub_redis
+    container_name: taskManager_redis
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -71,4 +71,4 @@ services:
 
 volumes:
   postgres_data:
-    name: learnhub_prod_postgres_data
+    name: taskManager_prod_postgres_data
