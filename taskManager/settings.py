@@ -292,11 +292,11 @@ LOGGING = {
 }
 
 
+
 sentry_sdk.init(
     dsn=config("SENTRY_DSN", default=""),
     send_default_pii=False,
 )
-
 
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
@@ -305,7 +305,6 @@ CORS_ALLOWED_ORIGINS = config(
         origin.strip() for origin in value.split(",") if origin.strip()
     ],
 )
-
 
 
 # Production security settings
@@ -321,3 +320,4 @@ SECURE_HSTS_SECONDS = 31536000 if not DEBUG and not CI else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG and not CI
 
 SECURE_HSTS_PRELOAD = False
+
