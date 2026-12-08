@@ -292,7 +292,6 @@ LOGGING = {
 }
 
 
-
 sentry_sdk.init(
     dsn=config("SENTRY_DSN", default=""),
     send_default_pii=False,
@@ -320,4 +319,3 @@ SECURE_HSTS_SECONDS = 31536000 if not DEBUG and not CI else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG and not CI
 
 SECURE_HSTS_PRELOAD = False
-
