@@ -22,7 +22,6 @@ The focus is production-minded backend work: payment reliability, upload validat
 |---|---|
 | Backend | Python 3.12, Django, Django REST Framework |
 | App server | Gunicorn |
-
 | Auth | Simple JWT (15-minute access tokens, 7-day refresh tokens) |
 | Database | PostgreSQL 17 |
 | Background jobs | Celery with RabbitMQ 3.13 |
