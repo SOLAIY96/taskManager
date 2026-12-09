@@ -2,6 +2,13 @@ from .settings import INSTALLED_APPS, MIDDLEWARE
 
 DEBUG = False
 
-INSTALLED_APPS.remove("debug_toolbar")
+# Disable production security redirects during tests.
+SECURE_SSL_REDIRECT = False
 
-MIDDLEWARE = [m for m in MIDDLEWARE if "debug_toolbar" not in m]
+# Remove debug toolbar if installed.
+if "debug_toolbar" in INSTALLED_APPS:
+    INSTALLED_APPS.remove("debug_toolbar")
+
+MIDDLEWARE = [
+    middleware for middleware in MIDDLEWARE if "debug_toolbar" not in middleware
+]
