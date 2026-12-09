@@ -1,4 +1,3 @@
-
 from .settings import INSTALLED_APPS, MIDDLEWARE
 
 DEBUG = False
@@ -11,7 +10,5 @@ if "debug_toolbar" in INSTALLED_APPS:
     INSTALLED_APPS.remove("debug_toolbar")
 
 MIDDLEWARE = [
-    middleware
-    for middleware in MIDDLEWARE
-    if "debug_toolbar" not in middleware
+    middleware for middleware in MIDDLEWARE if "debug_toolbar" not in middleware
 ]
