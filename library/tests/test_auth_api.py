@@ -1,10 +1,11 @@
 from unittest.mock import patch
-from django.test import override_settings
+
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
 from rest_framework.settings import api_settings
+from rest_framework.test import APITestCase
 
 User = get_user_model()
 
@@ -14,18 +15,13 @@ User = get_user_model()
         "DEFAULT_AUTHENTICATION_CLASSES": (
             "rest_framework_simplejwt.authentication.JWTAuthentication",
         ),
-        "DEFAULT_PERMISSION_CLASSES": (
-            "rest_framework.permissions.IsAuthenticated",
-        ),
+        "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
         "DEFAULT_THROTTLE_CLASSES": [],
         "DEFAULT_THROTTLE_RATES": {},
-        "DEFAULT_PAGINATION_CLASS": (
-            "rest_framework.pagination.PageNumberPagination"
-        ),
+        "DEFAULT_PAGINATION_CLASS": ("rest_framework.pagination.PageNumberPagination"),
         "PAGE_SIZE": 10,
     }
 )
-
 class AuthenticationAPITests(APITestCase):
     def setUp(self):
         # Disable throttling only during these tests.
@@ -43,7 +39,7 @@ class AuthenticationAPITests(APITestCase):
         )
 
     def tearDown(self):
-        api_settings.reload()  
+        api_settings.reload()
 
     def test_register_user_successfully(self):
         response = self.client.post(
@@ -57,9 +53,7 @@ class AuthenticationAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(
-            User.objects.filter(username="newuser").exists()
-        )
+        self.assertTrue(User.objects.filter(username="newuser").exists())
         self.assertNotIn("password", response.data)
 
     def test_register_rejects_duplicate_username(self):
@@ -185,9 +179,7 @@ class AuthenticationAPITests(APITestCase):
             status.HTTP_401_UNAUTHORIZED,
         )
 
-    def test_protected_endpoint_rejects_unauthenticated_user(
-        self
-    ):
+    def test_protected_endpoint_rejects_unauthenticated_user(self):
         response = self.client.get(reverse("task-list"))
 
         self.assertIn(
@@ -214,13 +206,9 @@ class AuthenticationAPITests(APITestCase):
 
         self.user.refresh_from_db()
 
-        self.assertTrue(
-            self.user.check_password("Another-strong-456!")
-        )
+        self.assertTrue(self.user.check_password("Another-strong-456!"))
 
-    def test_change_password_rejects_wrong_old_password(
-        self
-    ):
+    def test_change_password_rejects_wrong_old_password(self):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.post(
@@ -239,13 +227,9 @@ class AuthenticationAPITests(APITestCase):
 
         self.user.refresh_from_db()
 
-        self.assertTrue(
-            self.user.check_password("Strong-password-123!")
-        )
+        self.assertTrue(self.user.check_password("Strong-password-123!"))
 
-    def test_change_password_requires_authentication(
-        self
-    ):
+    def test_change_password_requires_authentication(self):
         response = self.client.post(
             reverse("change-password"),
             {

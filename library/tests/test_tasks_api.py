@@ -1,9 +1,9 @@
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
-from unittest.mock import patch
 
 from library.models import Notification, Task
 
@@ -113,9 +113,7 @@ class TaskAPITests(APITestCase):
         self.assertNotIn("Bob's private task", returned_titles)
 
     def test_retrieve_task_successfully(self):
-        response = self.client.get(
-            reverse("task-detail", kwargs={"pk": self.task.pk})
-        )
+        response = self.client.get(reverse("task-detail", kwargs={"pk": self.task.pk}))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["title"], "Finish project")
@@ -126,16 +124,12 @@ class TaskAPITests(APITestCase):
             title="Private task",
         )
 
-        response = self.client.get(
-            reverse("task-detail", kwargs={"pk": bob_task.pk})
-        )
+        response = self.client.get(reverse("task-detail", kwargs={"pk": bob_task.pk}))
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_retrieve_nonexistent_task(self):
-        response = self.client.get(
-            reverse("task-detail", kwargs={"pk": 99999})
-        )
+        response = self.client.get(reverse("task-detail", kwargs={"pk": 99999}))
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
