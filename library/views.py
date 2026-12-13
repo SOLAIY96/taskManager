@@ -1,6 +1,12 @@
 import logging
 from decimal import Decimal
-
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
+    extend_schema,
+    inline_serializer,
+)
+from rest_framework import serializers
 import stripe
 from django.conf import settings
 from django.db import transaction
@@ -115,10 +121,47 @@ class TaskDetailView(generics.RetrieveUpdateDestroyAPIView):
             },
         )
 
-
+@extend_schema(
+    request=ChangePasswordSerializer,
+    responses={
+        200: {
+            "type": "object",
+            "properties": {
+                "message": {"type": "string"},
+            },
+        },
+        400: {
+            "type": "object",
+            "description": "Invalid password or incorrect old password.",
+        },
+    },
+    description="Change the authenticated user's password.",
+    tags=["Authentication"],
+)
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=ChangePasswordSerializer,
+        responses={
+            200: inline_serializer(
+                name="PasswordChangeSuccess",
+                fields={
+                    "message": serializers.CharField(),
+                },
+            ),
+            400: inline_serializer(
+                name="PasswordChangeError",
+                fields={
+                    "old_password": serializers.ListField(
+                        child=serializers.CharField(),
+                        required=False,
+                    ),
+                },
+            ),
+        },
+        tags=["Authentication"],
+    )
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data)
 
@@ -304,15 +347,28 @@ def stripe_webhook(request):
 
     return HttpResponse(status=200)
 
-
 class CheckoutSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
-    # Fixed server-controlled test purchase: USD 10.00.
     ORDER_AMOUNT = Decimal("10.00")
     CURRENCY = "usd"
-    STRIPE_UNIT_AMOUNT = 1000  # USD 10.00 = 1,000 cents
+    STRIPE_UNIT_AMOUNT = 1000
 
+    @extend_schema(
+        request=None,
+        responses={
+            201: inline_serializer(
+                name="CheckoutSessionResponse",
+                fields={
+                    "order_id": serializers.IntegerField(),
+                    "checkout_url": serializers.URLField(),
+                },
+            ),
+            502: OpenApiTypes.OBJECT,
+            503: OpenApiTypes.OBJECT,
+        },
+        tags=["Payments"],
+    )
     def post(self, request):
         secret_key = getattr(settings, "STRIPE_SECRET_KEY", "")
 
@@ -384,10 +440,34 @@ class CheckoutSessionCreateView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-
 class CheckoutStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        parameters=[
+            OpenApiParameter(
+                name="session_id",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=True,
+            ),
+        ],
+        responses={
+            200: inline_serializer(
+                name="CheckoutStatusResponse",
+                fields={
+                    "order_id": serializers.IntegerField(),
+                    "status": serializers.CharField(),
+                    "amount": serializers.CharField(),
+                    "currency": serializers.CharField(),
+                },
+            ),
+            400: OpenApiTypes.OBJECT,
+            404: OpenApiTypes.OBJECT,
+        },
+        tags=["Payments"],
+    )
     def get(self, request):
         session_id = request.query_params.get("session_id", "").strip()
 
@@ -440,6 +520,18 @@ class NotificationDetailView(generics.RetrieveUpdateAPIView):
 class UnreadNotificationCountView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        responses={
+            200: inline_serializer(
+                name="UnreadNotificationCountResponse",
+                fields={
+                    "unread_count": serializers.IntegerField(),
+                },
+            ),
+        },
+        tags=["Notifications"],
+    )
     def get(self, request):
         unread_count = Notification.objects.filter(
             recipient=request.user,
