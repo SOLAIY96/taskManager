@@ -155,7 +155,7 @@ urlpatterns = [
         name="notification-detail",
     ),
     path("graphql/", GraphQLView.as_view(graphiql=True)),
-        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),

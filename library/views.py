@@ -121,6 +121,7 @@ class TaskDetailView(generics.RetrieveUpdateDestroyAPIView):
             },
         )
 
+
 @extend_schema(
     request=ChangePasswordSerializer,
     responses={
@@ -347,6 +348,7 @@ def stripe_webhook(request):
 
     return HttpResponse(status=200)
 
+
 class CheckoutSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -439,6 +441,7 @@ class CheckoutSessionCreateView(APIView):
                 {"error": ("Unable to create the Stripe checkout session.")},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
+
 
 class CheckoutStatusView(APIView):
     permission_classes = [IsAuthenticated]
