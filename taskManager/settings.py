@@ -92,7 +92,10 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Task Manager API",
-    "DESCRIPTION": "API documentation for task management, authentication, and Stripe checkout.",
+    "DESCRIPTION": (
+        "API documentation for task management, authentication, "
+        "and Stripe checkout."
+    ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
