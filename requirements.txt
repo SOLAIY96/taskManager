@@ -3,6 +3,7 @@ djangorestframework==3.18.0
 djangorestframework_simplejwt==5.5.1
 django-cors-headers==4.9.0
 django-redis==7.0.0
+drf-spectacular==0.30.0
 redis==8.1.0
 channels==4.3.2
 channels-redis==4.1.0

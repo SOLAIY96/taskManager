@@ -9,6 +9,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -56,6 +57,7 @@ INSTALLED_APPS = [
     "daphne",
     "channels",
     "rest_framework",
+    "drf_spectacular",
     "corsheaders",
     "graphene_django",
     "django.contrib.admin",
@@ -85,7 +87,18 @@ REST_FRAMEWORK = {
     },
     "DEFAULT_PAGINATION_CLASS": ("rest_framework.pagination.PageNumberPagination"),
     "PAGE_SIZE": 10,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Task Manager API",
+    "DESCRIPTION": (
+        "API documentation for task management, authentication, " "and Stripe checkout."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
+
 
 MIDDLEWARE = [
     "library.middleware.RequestIDMiddleware",
@@ -307,7 +320,9 @@ CORS_ALLOWED_ORIGINS = config(
 
 
 # Production security settings
-SECURE_SSL_REDIRECT = not DEBUG and not CI and "test" not in sys.argv
+SECURE_SSL_REDIRECT = (
+    os.getenv("SECURE_SSL_REDIRECT", "False").strip().lower() == "true"
+)
 
 SESSION_COOKIE_SECURE = not DEBUG and not CI
 CSRF_COOKIE_SECURE = not DEBUG and not CI

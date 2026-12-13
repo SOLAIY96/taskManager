@@ -265,7 +265,7 @@ black --check . && isort --check-only . && flake8 .
 
 ## Roadmap
 
-- [ ] OpenAPI / Swagger documentation
+- [x] OpenAPI / Swagger documentation
 - [ ] Real background jobs (for example, expiring stale pending orders) with retries
 - [ ] Handle `async_payment_failed` and `checkout.session.expired` events
 - [ ] Production deployment configuration and a live demo
