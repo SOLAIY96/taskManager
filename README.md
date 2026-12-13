@@ -248,6 +248,8 @@ docker compose exec web python manage.py test
 
 The tests cover Stripe webhooks (valid, duplicate, concurrent, invalid signature, amount and currency mismatch, unpaid, unknown, failed, and cancelled orders), attachment upload validation and ownership, and notifications.
 
+API tests cover task endpoints, authentication endpoints, and the Stripe checkout view.
+
 CI (`.github/workflows/django.yml`) runs on every push and pull request. Code style is enforced with Black, isort, and Flake8:
 
 ```bash
@@ -267,7 +269,7 @@ black --check . && isort --check-only . && flake8 .
 - [ ] Real background jobs (for example, expiring stale pending orders) with retries
 - [ ] Handle `async_payment_failed` and `checkout.session.expired` events
 - [ ] Production deployment configuration and a live demo
-- [ ] API tests for tasks, authentication, and the checkout view
+- [x] API tests for tasks, authentication, and the checkout view
 
 ## Author
 
