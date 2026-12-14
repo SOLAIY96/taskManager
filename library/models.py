@@ -64,6 +64,15 @@ class Order(models.Model):
         PAID = "paid", "Paid"
         FAILED = "failed", "Failed"
         CANCELLED = "cancelled", "Cancelled"
+        EXPIRED = "expired", "Expired"
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["status", "created_at"],
+                name="order_status_created_idx",
+            ),
+        ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

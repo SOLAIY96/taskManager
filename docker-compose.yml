@@ -34,6 +34,19 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+  
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: taskManager_celery_beat
+    command: celery -A taskManager beat -l info
+    env_file:
+      - .env.prod
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
 
   db:
     image: postgres:17
