@@ -8,7 +8,6 @@ from django.utils import timezone
 
 from .models import Order
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -40,13 +39,9 @@ def expire_stale_pending_orders(self):
     expired_count = 0
 
     with transaction.atomic():
-        stale_orders = (
-            Order.objects
-            .select_for_update(skip_locked=True)
-            .filter(
-                status=Order.Status.PENDING,
-                created_at__lte=cutoff,
-            )
+        stale_orders = Order.objects.select_for_update(skip_locked=True).filter(
+            status=Order.Status.PENDING,
+            created_at__lte=cutoff,
         )
 
         for order in stale_orders.iterator(chunk_size=100):
@@ -60,6 +55,7 @@ def expire_stale_pending_orders(self):
     )
 
     return expired_count
+
 
 # Week 11
 @shared_task
@@ -112,7 +108,6 @@ def failing_task():
     raise Exception("Something went wrong")
 
 
-
 @shared_task(bind=True, max_retries=3, name="library.tasks.retrying_task")
 def retrying_task(self):
     attempt = self.request.retries
@@ -128,7 +123,7 @@ def retrying_task(self):
 
             raise self.retry(
                 exc=exc,
-                countdown=5 * (2 ** attempt),
+                countdown=5 * (2**attempt),
             )
 
     logger.info("Retry test succeeded after %s retries", attempt)
