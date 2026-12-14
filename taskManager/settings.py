@@ -240,6 +240,17 @@ DEBUG_TOOLBAR_CONFIG = {
 
 CELERY_BROKER_URL = config("CELERY_BROKER_URL")
 
+CELERY_TIMEZONE = "UTC"
+
+ORDER_PENDING_TIMEOUT_MINUTES = 30
+
+CELERY_BEAT_SCHEDULE = {
+    "expire-stale-pending-orders": {
+        "task": "library.expire_stale_pending_orders",
+        "schedule": 300.0,
+    },
+}
+
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
