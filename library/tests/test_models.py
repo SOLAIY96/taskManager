@@ -28,6 +28,7 @@ from library.models import (
     Order,
     Post,
     StripeWebhookEvent,
+    StripeCheckoutAttempt,
     Task,
 )
 
@@ -421,6 +422,12 @@ class StripeWebhookTests(APITestCase):
             provider_session_id="cs_test_123",
         )
 
+        self.checkout_attempt = StripeCheckoutAttempt.objects.create(
+            order=self.order,
+            provider_session_id="cs_test_123",
+            status=StripeCheckoutAttempt.Status.OPEN,
+        )
+
         self.session = {
             "id": "cs_test_123",
             "payment_status": "paid",
@@ -434,6 +441,7 @@ class StripeWebhookTests(APITestCase):
             "type": "checkout.session.completed",
             "data": {"object": self.session},
         }
+
 
     def post_webhook(self):
         return self.client.post(
@@ -688,6 +696,7 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
 
         self.webhook_url = "/payments/webhook/"
         self.webhook_secret = "whsec_test_secret"
+        self.payload = b'{"test": "payload"}'
 
         self.settings_override = override_settings(
             STRIPE_WEBHOOK_SECRET=self.webhook_secret
@@ -705,7 +714,13 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
             amount=Decimal("10.00"),
             currency="USD",
             status=Order.Status.PENDING,
-            provider_session_id="cs_test_concurrent",
+            provider_session_id="cs_test_123",
+        )
+
+        self.attempt = StripeCheckoutAttempt.objects.create(
+            order=self.order,
+            provider_session_id="cs_test_123",
+            status=StripeCheckoutAttempt.Status.OPEN,
         )
 
         self.event = {
@@ -713,13 +728,21 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
             "type": "checkout.session.completed",
             "data": {
                 "object": {
-                    "id": "cs_test_concurrent",
+                    "id": "cs_test_123",
                     "payment_status": "paid",
                     "amount_total": 1000,
                     "currency": "usd",
                 }
             },
         }
+
+    def post_webhook(self):
+        return self.client.post(
+            self.webhook_url,
+            data=self.payload,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="test_signature",
+        )
 
     @patch("library.views.stripe.Webhook.construct_event")
     def test_concurrent_duplicate_delivery_is_safe(
@@ -735,11 +758,12 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
 
             try:
                 client = APIClient()
+
                 barrier.wait(timeout=10)
 
                 response = client.post(
                     self.webhook_url,
-                    data=b'{"test": "payload"}',
+                    data=self.payload,
                     content_type="application/json",
                     HTTP_STRIPE_SIGNATURE="test_signature",
                 )
@@ -750,19 +774,154 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
                 close_old_connections()
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [executor.submit(send_webhook) for _ in range(2)]
+            futures = [
+                executor.submit(send_webhook)
+                for _ in range(2)
+            ]
 
-            statuses = [future.result(timeout=30) for future in futures]
+            statuses = [
+                future.result(timeout=30)
+                for future in futures
+            ]
 
         self.assertEqual(statuses, [200, 200])
 
         self.order.refresh_from_db()
+
         self.assertEqual(
             self.order.status,
             Order.Status.PAID,
         )
 
         self.assertEqual(
-            StripeWebhookEvent.objects.filter(event_id="evt_test_concurrent").count(),
+            StripeWebhookEvent.objects.filter(
+                event_id="evt_test_concurrent"
+            ).count(),
             1,
+        )
+
+    @patch("library.views.stripe.Webhook.construct_event")
+    def test_async_payment_failed_marks_order_failed(
+        self,
+        mock_construct_event,
+    ):
+        mock_construct_event.return_value = {
+            "id": "evt_async_failed",
+            "type": "checkout.session.async_payment_failed",
+            "data": {
+                "object": {
+                    "id": "cs_test_123",
+                    "payment_status": "unpaid",
+                }
+            },
+        }
+
+        response = self.post_webhook()
+
+        self.assertEqual(response.status_code, 200)
+
+        self.order.refresh_from_db()
+
+        self.assertEqual(
+            self.order.status,
+            Order.Status.FAILED,
+        )
+
+        self.assertTrue(
+            StripeWebhookEvent.objects.filter(
+                event_id="evt_async_failed"
+            ).exists()
+        )
+
+    @patch("library.views.stripe.Webhook.construct_event")
+    def test_checkout_session_expired_marks_order_expired(
+        self,
+        mock_construct_event,
+    ):
+        mock_construct_event.return_value = {
+            "id": "evt_session_expired",
+            "type": "checkout.session.expired",
+            "data": {
+                "object": {
+                    "id": "cs_test_123",
+                    "payment_status": "unpaid",
+                }
+            },
+        }
+
+        response = self.post_webhook()
+
+        self.assertEqual(response.status_code, 200)
+
+        self.order.refresh_from_db()
+
+        self.assertEqual(
+            self.order.status,
+            Order.Status.EXPIRED,
+        )
+
+        self.assertTrue(
+            StripeWebhookEvent.objects.filter(
+                event_id="evt_session_expired"
+            ).exists()
+        )
+
+    @patch("library.views.stripe.Webhook.construct_event")
+    def test_expired_event_cannot_overwrite_paid_order(
+        self,
+        mock_construct_event,
+    ):
+        self.order.status = Order.Status.PAID
+        self.order.save(update_fields=["status"])
+
+        mock_construct_event.return_value = {
+            "id": "evt_expired_paid",
+            "type": "checkout.session.expired",
+            "data": {
+                "object": {
+                    "id": "cs_test_123",
+                    "payment_status": "unpaid",
+                }
+            },
+        }
+
+        response = self.post_webhook()
+
+        self.assertEqual(response.status_code, 200)
+
+        self.order.refresh_from_db()
+
+        self.assertEqual(
+            self.order.status,
+            Order.Status.PAID,
+        )
+
+    @patch("library.views.stripe.Webhook.construct_event")
+    def test_async_failure_cannot_overwrite_paid_order(
+        self,
+        mock_construct_event,
+    ):
+        self.order.status = Order.Status.PAID
+        self.order.save(update_fields=["status"])
+
+        mock_construct_event.return_value = {
+            "id": "evt_failed_paid",
+            "type": "checkout.session.async_payment_failed",
+            "data": {
+                "object": {
+                    "id": "cs_test_123",
+                    "payment_status": "unpaid",
+                }
+            },
+        }
+
+        response = self.post_webhook()
+
+        self.assertEqual(response.status_code, 200)
+
+        self.order.refresh_from_db()
+
+        self.assertEqual(
+            self.order.status,
+            Order.Status.PAID,
         )
