@@ -442,7 +442,6 @@ class StripeWebhookTests(APITestCase):
             "data": {"object": self.session},
         }
 
-
     def post_webhook(self):
         return self.client.post(
             self.webhook_url,
@@ -774,15 +773,9 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
                 close_old_connections()
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [
-                executor.submit(send_webhook)
-                for _ in range(2)
-            ]
+            futures = [executor.submit(send_webhook) for _ in range(2)]
 
-            statuses = [
-                future.result(timeout=30)
-                for future in futures
-            ]
+            statuses = [future.result(timeout=30) for future in futures]
 
         self.assertEqual(statuses, [200, 200])
 
@@ -794,9 +787,7 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
         )
 
         self.assertEqual(
-            StripeWebhookEvent.objects.filter(
-                event_id="evt_test_concurrent"
-            ).count(),
+            StripeWebhookEvent.objects.filter(event_id="evt_test_concurrent").count(),
             1,
         )
 
@@ -828,9 +819,7 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
         )
 
         self.assertTrue(
-            StripeWebhookEvent.objects.filter(
-                event_id="evt_async_failed"
-            ).exists()
+            StripeWebhookEvent.objects.filter(event_id="evt_async_failed").exists()
         )
 
     @patch("library.views.stripe.Webhook.construct_event")
@@ -861,9 +850,7 @@ class StripeWebhookConcurrencyTests(TransactionTestCase):
         )
 
         self.assertTrue(
-            StripeWebhookEvent.objects.filter(
-                event_id="evt_session_expired"
-            ).exists()
+            StripeWebhookEvent.objects.filter(event_id="evt_session_expired").exists()
         )
 
     @patch("library.views.stripe.Webhook.construct_event")

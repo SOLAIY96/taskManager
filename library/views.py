@@ -62,9 +62,7 @@ class TaskListCreateView(generics.ListCreateAPIView):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
-        return Task.objects.filter(
-            owner=self.request.user
-        ).order_by("-id")
+        return Task.objects.filter(owner=self.request.user).order_by("-id")
 
     def perform_create(self, serializer):
         task = serializer.save(owner=self.request.user)
@@ -264,9 +262,7 @@ def stripe_webhook(request):
         with transaction.atomic():
 
             # Ignore duplicate events.
-            if StripeWebhookEvent.objects.filter(
-                event_id=event_id
-            ).exists():
+            if StripeWebhookEvent.objects.filter(event_id=event_id).exists():
                 return HttpResponse(status=200)
 
             attempt = StripeCheckoutAttempt.objects.select_for_update().get(
@@ -278,9 +274,7 @@ def stripe_webhook(request):
             )
 
             # Recheck after acquiring database locks.
-            if StripeWebhookEvent.objects.filter(
-                event_id=event_id
-            ).exists():
+            if StripeWebhookEvent.objects.filter(event_id=event_id).exists():
                 return HttpResponse(status=200)
 
             # Handle failed and expired payment sessions.

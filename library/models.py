@@ -146,10 +146,7 @@ class StripeCheckoutAttempt(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return (
-            f"Checkout attempt for order #{self.order_id} "
-            f"- {self.status}"
-        )
+        return f"Checkout attempt for order #{self.order_id} " f"- {self.status}"
 
 
 class Notification(models.Model):
