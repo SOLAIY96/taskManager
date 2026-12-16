@@ -1,5 +1,5 @@
-﻿import time
-import logging
+﻿import logging
+import time
 from datetime import timedelta
 
 from celery import shared_task
