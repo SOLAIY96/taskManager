@@ -26,6 +26,7 @@ from .models import (
     Notification,
     Order,
     Post,
+    StripeCheckoutAttempt,
     StripeWebhookEvent,
     Task,
 )
@@ -61,7 +62,7 @@ class TaskListCreateView(generics.ListCreateAPIView):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
-        return Task.objects.select_related("owner").filter(owner=self.request.user)
+        return Task.objects.filter(owner=self.request.user).order_by("-id")
 
     def perform_create(self, serializer):
         task = serializer.save(owner=self.request.user)
@@ -211,6 +212,7 @@ class AttachmentListCreateView(generics.ListCreateAPIView):
 @csrf_exempt
 def stripe_webhook(request):
     """Verify Stripe events and update orders idempotently."""
+
     if request.method != "POST":
         return HttpResponse(status=405)
 
@@ -242,6 +244,8 @@ def stripe_webhook(request):
     supported_events = {
         "checkout.session.completed",
         "checkout.session.async_payment_succeeded",
+        "checkout.session.async_payment_failed",
+        "checkout.session.expired",
     }
 
     if event_type not in supported_events:
@@ -256,17 +260,68 @@ def stripe_webhook(request):
 
     try:
         with transaction.atomic():
+
+            # Ignore duplicate events.
             if StripeWebhookEvent.objects.filter(event_id=event_id).exists():
                 return HttpResponse(status=200)
 
-            order = Order.objects.select_for_update().get(
+            attempt = StripeCheckoutAttempt.objects.select_for_update().get(
                 provider_session_id=session_id,
             )
 
-            # Recheck after acquiring the order lock.
+            order = Order.objects.select_for_update().get(
+                pk=attempt.order_id,
+            )
+
+            # Recheck after acquiring database locks.
             if StripeWebhookEvent.objects.filter(event_id=event_id).exists():
                 return HttpResponse(status=200)
 
+            # Handle failed and expired payment sessions.
+            failure_statuses = {
+                "checkout.session.async_payment_failed": (
+                    StripeCheckoutAttempt.Status.FAILED,
+                    Order.Status.FAILED,
+                ),
+                "checkout.session.expired": (
+                    StripeCheckoutAttempt.Status.EXPIRED,
+                    Order.Status.EXPIRED,
+                ),
+            }
+
+            if event_type in failure_statuses:
+                attempt_status, order_status = failure_statuses[event_type]
+
+                if order.status == Order.Status.PENDING:
+                    attempt.status = attempt_status
+                    attempt.save(update_fields=["status"])
+
+                    order.status = order_status
+                    order.save(update_fields=["status"])
+
+                    logger.info(
+                        "Stripe payment attempt ended: "
+                        "order_id=%s attempt_status=%s order_status=%s",
+                        order.pk,
+                        attempt.status,
+                        order.status,
+                    )
+                else:
+                    logger.warning(
+                        "Ignoring failed/expired payment event for "
+                        "non-pending order: order_id=%s status=%s",
+                        order.pk,
+                        order.status,
+                    )
+
+                StripeWebhookEvent.objects.create(
+                    event_id=event_id,
+                    event_type=event_type,
+                )
+
+                return HttpResponse(status=200)
+
+            # Handle successful payment events.
             if session.get("payment_status") != "paid":
                 logger.info(
                     "Stripe session is not paid: order_id=%s",
@@ -280,6 +335,23 @@ def stripe_webhook(request):
 
                 return HttpResponse(status=200)
 
+            # Only pending orders can transition to paid.
+            if order.status != Order.Status.PENDING:
+                logger.warning(
+                    "Ignoring successful payment for non-pending order: "
+                    "order_id=%s status=%s",
+                    order.pk,
+                    order.status,
+                )
+
+                StripeWebhookEvent.objects.create(
+                    event_id=event_id,
+                    event_type=event_type,
+                )
+
+                return HttpResponse(status=200)
+
+            # Verify payment currency.
             if order.currency.upper() != "USD":
                 logger.error(
                     "Unsupported payment currency: order_id=%s",
@@ -301,24 +373,15 @@ def stripe_webhook(request):
                 )
                 return HttpResponse(status=400)
 
-            if order.status != Order.Status.PENDING:
-                logger.warning(
-                    "Ignoring payment event for non-pending order: "
-                    "order_id=%s status=%s",
-                    order.pk,
-                    order.status,
-                )
+            # Mark checkout attempt as paid.
+            attempt.status = StripeCheckoutAttempt.Status.PAID
+            attempt.save(update_fields=["status"])
 
-                StripeWebhookEvent.objects.create(
-                    event_id=event_id,
-                    event_type=event_type,
-                )
-
-                return HttpResponse(status=200)
-
+            # Mark order as paid.
             order.status = Order.Status.PAID
             order.save(update_fields=["status"])
 
+            # Notify the customer.
             create_notification(
                 recipient=order.user,
                 message=(
@@ -328,6 +391,7 @@ def stripe_webhook(request):
                 ),
             )
 
+            # Record the processed event.
             StripeWebhookEvent.objects.create(
                 event_id=event_id,
                 event_type=event_type,
@@ -342,6 +406,13 @@ def stripe_webhook(request):
     except Order.DoesNotExist:
         logger.error(
             "No order found for Stripe session_id=%s",
+            session_id,
+        )
+        return HttpResponse(status=400)
+
+    except StripeCheckoutAttempt.DoesNotExist:
+        logger.error(
+            "No checkout attempt found for Stripe session_id=%s",
             session_id,
         )
         return HttpResponse(status=400)
@@ -420,8 +491,15 @@ class CheckoutSessionCreateView(APIView):
                 cancel_url=(f"{settings.FRONTEND_URL}/?checkout=cancelled"),
             )
 
-            order.provider_session_id = session.id
-            order.save(update_fields=["provider_session_id"])
+            with transaction.atomic():
+                order.provider_session_id = session.id
+                order.save(update_fields=["provider_session_id"])
+
+                StripeCheckoutAttempt.objects.create(
+                    order=order,
+                    provider_session_id=session.id,
+                    status=StripeCheckoutAttempt.Status.OPEN,
+                )
 
             return Response(
                 {

@@ -118,6 +118,37 @@ class StripeWebhookEvent(models.Model):
         return f"{self.event_type}: {self.event_id}"
 
 
+class StripeCheckoutAttempt(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        PROCESSING = "processing", "Processing"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+        EXPIRED = "expired", "Expired"
+
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.CASCADE,
+        related_name="checkout_attempts",
+    )
+    provider_session_id = models.CharField(
+        max_length=255,
+        unique=True,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Checkout attempt for order #{self.order_id} " f"- {self.status}"
+
+
 class Notification(models.Model):
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
